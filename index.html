@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Nexus</title>
+<meta name="theme-color" content="#0a0d13">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+</head>
+<body style="margin:0;">
+<style>
+  :root{
+    --bg:#0a0d13;
+    --panel:#0f141c;
+    --panel-2:#131a24;
+    --line:rgba(255,255,255,0.07);
+    --line-strong:rgba(255,255,255,0.14);
+    --cyan:#3fe0d0;
+    --violet:#8b7fff;
+    --text:#e8ecf3;
+    --muted:#7c879b;
+    --muted-2:#4c5566;
+    --green:#4ade80;
+    --amber:#fbbf24;
+    --red:#f87171;
+    --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    --sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --r: 10px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html, body{height:100%; overflow:hidden;}
+  #root{
+    font-family: var(--sans);
+    background: radial-gradient(1200px 600px at 20% -10%, rgba(139,127,255,0.07), transparent),
+                radial-gradient(1200px 700px at 100% 0%, rgba(63,224,208,0.06), transparent),
+                var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display:flex;
+    font-size:14px;
+    overflow:hidden;
+  }
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--line-strong); border-radius:8px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:220px; flex-shrink:0;
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    display:flex; flex-direction:column;
+    padding:18px 12px;
+    height:100vh; overflow-y:auto;
+  }
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    padding:6px 8px 22px 8px;
+  }
+  .brand-mark{
+    width:34px;height:34px;border-radius:9px;
+    background:conic-gradient(from 180deg, var(--cyan), var(--violet), var(--cyan));
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 18px rgba(63,224,208,0.35);
+  }
+  .brand-mark span{width:14px;height:14px;border-radius:4px;background:var(--bg);}
+  .brand-text b{display:block; font-size:14.5px; letter-spacing:0.2px;}
+  .brand-text small{color:var(--muted); font-size:11px;}
+
+  .nav-group{margin-bottom:4px;}
+  .nav-item{
+    display:flex; align-items:center; gap:11px;
+    padding:9px 10px; border-radius:8px; cursor:pointer;
+    color:var(--muted); font-size:13.5px;
+    transition:background .15s, color .15s;
+    position:relative;
+  }
+  .nav-item:hover{background:var(--panel-2); color:var(--text);}
+  .nav-item.active{
+    background:linear-gradient(90deg, rgba(63,224,208,0.12), rgba(139,127,255,0.06));
+    color:var(--text);
+  }
+  .nav-item.active::before{
+    content:''; position:absolute; left:-12px; top:9px; bottom:9px; width:3px;
+    border-radius:3px; background:linear-gradient(var(--cyan), var(--violet));
+  }
+  .nav-icon{width:16px; text-align:center; opacity:0.9; font-size:14px;}
+  .nav-badge{
+    margin-left:auto; font-size:10.5px; color:var(--bg); background:var(--muted);
+    padding:1px 7px; border-radius:20px; font-family:var(--mono);
+  }
+  .nav-item.active .nav-badge{background:var(--cyan); color:#04211d;}
+
+  .sidebar-divider{height:1px; background:var(--line); margin:14px 4px;}
+
+  /* ---------- Main layout ---------- */
+  .main{flex:1; display:flex; flex-direction:column; min-width:0; height:100vh; min-height:0;}
+
+  .topbar{
+    height:58px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 20px; border-bottom:1px solid var(--line);
+    background:rgba(15,20,28,0.5);
+  }
+  .status-pill{
+    display:flex; align-items:center; gap:7px; font-size:12px; color:var(--muted);
+    background:var(--panel-2); padding:6px 12px; border-radius:20px; border:1px solid var(--line);
+  }
+  .dot{width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green);}
+  .clock{font-family:var(--mono); text-align:center;}
+  .clock .date{font-size:11px; color:var(--muted);}
+  .clock .time{font-size:18px; color:var(--cyan); font-weight:600; letter-spacing:1px;}
+  .operator{display:flex; align-items:center; gap:9px; font-size:12.5px;}
+  .avatar{width:30px;height:30px;border-radius:50%; background:linear-gradient(135deg,var(--violet),var(--cyan)); display:flex;align-items:center;justify-content:center; font-size:12px; font-weight:600;}
+
+  .workspace{flex:1; display:flex; min-height:0;}
+
+  /* ---------- Chat column ---------- */
+  .chat-col{flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; border-right:1px solid var(--line);}
+
+  .chat-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 20px; border-bottom:1px solid var(--line);
+  }
+  .model-select{
+    display:flex; align-items:center; gap:8px;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    padding:6px 10px; cursor:pointer; font-size:12.5px; position:relative;
+  }
+  .model-select .swatch{width:8px;height:8px;border-radius:50%;}
+  .model-menu{
+    position:absolute; top:calc(100% + 6px); left:0; width:280px; z-index:20;
+    background:var(--panel-2); border:1px solid var(--line-strong); border-radius:10px;
+    padding:6px; box-shadow:0 20px 40px rgba(0,0,0,0.5); display:none;
+  }
+  .model-menu.open{display:block;}
+  .model-opt{
+    display:flex; align-items:center; gap:9px; padding:8px 9px; border-radius:7px; cursor:pointer;
+  }
+  .model-opt:hover{background:rgba(255,255,255,0.05);}
+  .model-opt .swatch{width:8px;height:8px;border-radius:50%; flex-shrink:0;}
+  .model-opt .m-name{font-size:13px;}
+  .model-opt .m-sub{font-size:10.5px; color:var(--muted-2);}
+  .model-opt.selected{outline:1px solid var(--line-strong);}
+  .status-dot{width:7px;height:7px;border-radius:50%; flex-shrink:0; margin-left:2px;}
+  .status-dot.st-green{background:var(--green); box-shadow:0 0 6px var(--green);}
+  .status-dot.st-red{background:var(--red);}
+  .status-dot.st-amber{background:var(--amber); box-shadow:0 0 6px var(--amber);}
+
+  .msgs{flex:1; overflow-y:auto; padding:22px 26px; display:flex; flex-direction:column; gap:16px;}
+  .msg-row{display:flex; gap:11px; max-width:78%;}
+  .msg-row.user{align-self:flex-end; flex-direction:row-reverse;}
+  .msg-ava{
+    width:28px;height:28px;border-radius:8px; flex-shrink:0;
+    display:flex;align-items:center;justify-content:center; font-size:12px; margin-top:2px;
+  }
+  .msg-ava.ai{background:linear-gradient(135deg,var(--cyan),var(--violet)); color:#04211d; font-weight:700;}
+  .msg-ava.user{background:var(--panel-2); border:1px solid var(--line-strong);}
+  .bubble{
+    padding:11px 14px; border-radius:12px; line-height:1.55; font-size:13.6px;
+    white-space:pre-wrap;
+  }
+  .msg-row.ai .bubble{background:var(--panel-2); border:1px solid var(--line); border-top-left-radius:3px;}
+  .msg-row.user .bubble{background:linear-gradient(135deg, rgba(63,224,208,0.16), rgba(139,127,255,0.12)); border:1px solid rgba(63,224,208,0.25); border-top-right-radius:3px;}
+  .msg-time{font-size:10px; color:var(--muted-2); margin-top:4px; font-family:var(--mono);}
+
+  .typing{display:flex; gap:4px; padding:4px 2px;}
+  .typing span{width:5px;height:5px;border-radius:50%; background:var(--cyan); animation:blink 1.2s infinite;}
+  .typing span:nth-child(2){animation-delay:.2s;} .typing span:nth-child(3){animation-delay:.4s;}
+  @keyframes blink{0%,80%,100%{opacity:.25} 40%{opacity:1}}
+  .caret{display:inline-block; width:2px; height:13px; background:var(--cyan); margin-left:2px; vertical-align:-2px; animation:caretBlink .9s steps(1) infinite;}
+  @keyframes caretBlink{50%{opacity:0;}}
+
+  .composer{padding:14px 20px 18px; border-top:1px solid var(--line);}
+  .composer-box{
+    display:flex; align-items:flex-end; gap:10px;
+    background:var(--panel-2); border:1px solid var(--line-strong); border-radius:14px;
+    padding:9px 9px 9px 15px;
+  }
+  .composer-box textarea{
+    flex:1; background:none; border:none; outline:none; resize:none;
+    color:var(--text); font-family:var(--sans); font-size:13.6px; line-height:1.5;
+    max-height:120px; padding:6px 0;
+  }
+  .composer-box textarea::placeholder{color:var(--muted-2);}
+  .send-btn{
+    width:34px;height:34px;border-radius:9px; border:none; cursor:pointer; flex-shrink:0;
+    background:linear-gradient(135deg,var(--cyan),var(--violet)); color:#04211d;
+    display:flex;align-items:center;justify-content:center; font-size:15px;
+  }
+  .send-btn:disabled{opacity:.4; cursor:not-allowed;}
+  .model-switch-btn{
+    width:34px;height:34px;border-radius:9px; border:1px solid var(--line-strong); cursor:pointer; flex-shrink:0;
+    background:var(--panel); display:flex;align-items:center;justify-content:center;
+    transition:border-color .15s;
+  }
+  .model-switch-btn:hover{border-color:var(--cyan);}
+  .model-switch-btn .swatch{width:11px;height:11px;border-radius:50%;}
+  .composer-hint{font-size:10.5px; color:var(--muted-2); text-align:center; margin-top:8px;}
+  .key-banner{
+    display:flex; align-items:center; gap:10px; justify-content:space-between;
+    background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.25);
+    color:#f3d38a; font-size:12px; padding:9px 13px; border-radius:9px; margin-bottom:10px;
+  }
+  .key-banner input{
+    background:var(--panel); border:1px solid var(--line-strong); border-radius:6px;
+    color:var(--text); font-size:11.5px; padding:5px 8px; width:190px; font-family:var(--mono);
+  }
+  .key-banner button{
+    background:var(--amber); color:#2a1c02; border:none; border-radius:6px; padding:5px 10px;
+    font-size:11.5px; cursor:pointer; font-weight:600;
+  }
+
+  /* ---------- Right panel ---------- */
+  .right-col{width:300px; flex-shrink:0; padding:18px 16px; overflow-y:auto; display:flex; flex-direction:column; gap:18px;}
+  .panel-card{background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:14px;}
+  .panel-title{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+  .panel-title h3{font-size:12.5px; font-weight:600; display:flex; align-items:center; gap:7px;}
+  .panel-title h3 .bar{width:3px; height:13px; border-radius:2px; background:linear-gradient(var(--cyan),var(--violet)); display:inline-block;}
+  .panel-title a{font-size:10.5px; color:var(--muted); cursor:pointer;}
+
+  .agenda-item{display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--line);}
+  .agenda-item:last-child{border-bottom:none;}
+  .agenda-time{font-family:var(--mono); font-size:10.5px; color:var(--muted); width:52px; flex-shrink:0; padding-top:1px;}
+  .agenda-dot{width:6px;height:6px;border-radius:50%; margin-top:5px; flex-shrink:0;}
+  .agenda-body{flex:1;}
+  .agenda-title{font-size:12.5px;}
+  .agenda-type{font-size:10px; color:var(--muted-2);}
+
+  .doc-item{display:flex; align-items:center; gap:9px; padding:7px 0;}
+  .doc-icon{width:26px;height:26px;border-radius:6px; background:var(--panel-2); display:flex;align-items:center;justify-content:center; font-size:10px; font-weight:700; color:var(--cyan); flex-shrink:0;}
+  .doc-name{font-size:12px;}
+  .doc-meta{font-size:10px; color:var(--muted-2);}
+
+  .stat-row{display:flex; justify-content:space-between; align-items:center; font-size:12px; padding:6px 0;}
+  .stat-row .val{font-family:var(--mono); color:var(--cyan);}
+
+  /* ---------- Bottom strip ---------- */
+  .bottom-strip{
+    display:flex; gap:1px; background:var(--line); border-top:1px solid var(--line);
+    flex-shrink:0;
+  }
+  .stat-card{flex:1; background:var(--panel); padding:14px 18px; min-width:0;}
+  .stat-card .label{font-size:10.5px; color:var(--muted); display:flex; align-items:center; gap:6px; margin-bottom:8px;}
+  .stat-card .label .bar{width:3px;height:11px;border-radius:2px;background:linear-gradient(var(--cyan),var(--violet));}
+  .stat-card .big{font-family:var(--mono); font-size:19px; color:var(--text);}
+  .stat-card .sub{font-size:10.5px; color:var(--muted-2); margin-top:2px;}
+
+  @media (max-width: 980px){
+    .right-col{display:none;}
+    .sidebar{width:64px;}
+    .brand-text, .nav-item span.label, .sidebar-label, .nav-badge{display:none;}
+    .nav-item{justify-content:center;}
+    .bottom-strip{flex-wrap:wrap;}
+    .stat-card{min-width:45%;}
+  }
+</style>
+
+<div id="root">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><span></span></div>
+      <div class="brand-text"><b>NEXUS</b><small>persoonlijke AI-hub</small></div>
+    </div>
+    <div class="nav-group" id="navGroup"></div>
+    <div style="margin-top:auto;">
+      <div class="sidebar-divider"></div>
+      <div class="nav-item" id="settingsNav"><span class="nav-icon">⚙</span><span class="label">Instellingen</span></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div class="status-pill"><span class="dot"></span> Systeem operationeel</div>
+      <div class="clock"><div class="date" id="dateStr">—</div><div class="time" id="timeStr">--:--:--</div></div>
+      <div class="operator"><div class="avatar">C</div><div><b>Commander</b><br><small style="color:var(--muted)">Beheerder</small></div></div>
+    </div>
+
+    <div class="workspace">
+      <!-- CHAT -->
+      <div class="chat-col" id="viewChat">
+        <div class="chat-head">
+          <div>
+            <div style="font-size:14.5px; font-weight:600;">Gesprek met Nexus</div>
+            <div style="font-size:11px; color:var(--muted);">Realtime AI-assistent</div>
+          </div>
+          <div style="position:relative;">
+            <div class="model-select" id="modelSelectBtn">
+              <span class="swatch" id="modelSwatch" style="background:var(--cyan)"></span>
+              <span id="modelLabel">Claude</span>
+              <span style="color:var(--muted-2)">▾</span>
+            </div>
+            <div class="model-menu" id="modelMenu"></div>
+          </div>
+        </div>
+
+        <div class="msgs" id="msgs"></div>
+
+        <div class="composer">
+          <div id="keyBannerSlot"></div>
+          <div class="composer-box">
+            <textarea id="input" placeholder="Stel Nexus een vraag..." rows="1"></textarea>
+            <div style="position:relative;">
+              <button class="model-switch-btn" id="composerModelBtn" title="Wissel model">
+                <span class="swatch" id="composerModelSwatch"></span>
+              </button>
+              <div class="model-menu" id="composerModelMenu" style="bottom:calc(100% + 8px); top:auto; right:0; left:auto;"></div>
+            </div>
+            <button class="send-btn" id="sendBtn">➤</button>
+          </div>
+          <div class="composer-hint">Nexus kan fouten maken. Controleer belangrijke informatie.</div>
+        </div>
+      </div>
+
+      <!-- PLACEHOLDER VIEW (E-mail / Agenda / Taken / etc.) -->
+      <div class="chat-col" id="viewPlaceholder" style="display:none;">
+        <div class="chat-head">
+          <div>
+            <div id="phTitle" style="font-size:14.5px; font-weight:600;">E-mail</div>
+            <div style="font-size:11px; color:var(--muted);">Nog niet gekoppeld aan echte data</div>
+          </div>
+          <div style="position:relative;">
+            <div class="model-select" id="phModelBtn">
+              <span class="swatch" id="phModelSwatch" style="background:var(--cyan)"></span>
+              <span id="phModelLabel">Claude</span>
+              <span style="color:var(--muted-2)">▾</span>
+            </div>
+            <div class="model-menu" id="phModelMenu"></div>
+          </div>
+        </div>
+        <div style="flex:1; display:flex; align-items:center; justify-content:center;">
+          <div style="text-align:center; max-width:340px;">
+            <div id="phIcon" style="width:52px;height:52px;border-radius:14px; margin:0 auto 16px; display:flex;align-items:center;justify-content:center; font-size:22px; background:var(--panel-2); border:1px solid var(--line-strong);">✉</div>
+            <div id="phDesc" style="font-size:12.5px; color:var(--muted); line-height:1.6;">Dit onderdeel is nog niet gekoppeld aan echte data.</div>
+            <div id="phModelNote" style="font-size:11px; color:var(--muted-2); margin-top:10px;"></div>
+            <div id="phBtn" style="margin-top:18px; display:inline-flex; align-items:center; gap:7px; background:linear-gradient(135deg,var(--cyan),var(--violet)); color:#04211d; font-weight:600; font-size:12.5px; padding:8px 16px; border-radius:8px; cursor:pointer;">Naar chat om te koppelen</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL -->
+      <div class="right-col">
+        <div class="panel-card">
+          <div class="panel-title"><h3><span class="bar"></span>Agenda vandaag</h3><a id="agendaAllLink">Alles</a></div>
+          <div id="agendaList"></div>
+        </div>
+        <div class="panel-card">
+          <div class="panel-title"><h3><span class="bar"></span>Documenten</h3><a id="docsAllLink">Alles</a></div>
+          <div id="docList"></div>
+        </div>
+        <div class="panel-card">
+          <div class="panel-title"><h3><span class="bar"></span>Snel overzicht</h3></div>
+          <div class="stat-row"><span>Openstaande taken</span><span class="val">6</span></div>
+          <div class="stat-row"><span>Ongelezen e-mail</span><span class="val">24</span></div>
+          <div class="stat-row"><span>Actieve projecten</span><span class="val">4</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM STRIP -->
+    <div class="bottom-strip">
+      <div class="stat-card">
+        <div class="label"><span class="bar"></span>CPU / RAM</div>
+        <div class="big" id="cpuVal">—%</div>
+        <div class="sub">systeembelasting (gesimuleerd)</div>
+      </div>
+      <div class="stat-card">
+        <div class="label"><span class="bar"></span>Sessieduur</div>
+        <div class="big" id="uptimeVal">00:00:00</div>
+        <div class="sub">actief sinds openen</div>
+      </div>
+      <div class="stat-card">
+        <div class="label"><span class="bar"></span>Actieve AI</div>
+        <div class="big" id="activeModelVal">Claude</div>
+        <div class="sub" id="activeModelSub">verbonden via Anthropic</div>
+      </div>
+      <div class="stat-card">
+        <div class="label"><span class="bar"></span>Berichten</div>
+        <div class="big" id="msgCountVal">0</div>
+        <div class="sub">deze sessie</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const NAV = [
+    {id:'chat', icon:'💬', label:'Chat', active:true},
+    {id:'email', icon:'✉', label:'E-mail', badge:'24'},
+    {id:'agenda', icon:'📅', label:'Agenda'},
+    {id:'taken', icon:'✓', label:'Taken', badge:'6'},
+    {id:'projecten', icon:'📁', label:'Projecten'},
+    {id:'documenten', icon:'📄', label:'Documenten'},
+    {id:'notities', icon:'📝', label:'Notities'},
+  ];
+  const PLACEHOLDER_INFO = {
+    email: {icon:'✉', title:'E-mail', desc:'Hier komt straks je inbox. Koppel bijvoorbeeld Gmail of Outlook om berichten te lezen en te beantwoorden vanuit Nexus.'},
+    agenda: {icon:'📅', title:'Agenda', desc:'Hier komt je volledige agenda. Rechts zie je nu al een voorbeeld van vandaag.'},
+    taken: {icon:'✓', title:'Taken', desc:'Een overzicht van al je openstaande taken komt hier, inclusief deadlines en prioriteiten.'},
+    projecten: {icon:'📁', title:'Projecten', desc:'Volg de voortgang van je projecten in één overzicht, met status per taak.'},
+    documenten: {icon:'📄', title:'Documenten', desc:'Blader hier straks door al je opgeslagen documenten en bestanden.'},
+    notities: {icon:'📝', title:'Notities', desc:'Snelle notities en ideeën verzamel je hier, doorzoekbaar en gekoppeld aan gesprekken.'},
+  };
+  const navGroup = document.getElementById('navGroup');
+  const navEls = {};
+  NAV.forEach(n=>{
+    const el = document.createElement('div');
+    el.className = 'nav-item' + (n.active?' active':'');
+    el.innerHTML = `<span class="nav-icon">${n.icon}</span><span class="label">${n.label}</span>${n.badge?`<span class="nav-badge">${n.badge}</span>`:''}`;
+    el.onclick = ()=> switchView(n.id);
+    navGroup.appendChild(el);
+    navEls[n.id] = el;
+  });
+
+  const viewChat = document.getElementById('viewChat');
+  const viewPlaceholder = document.getElementById('viewPlaceholder');
+  let currentPlaceholderApp = 'email';
+  function switchView(id){
+    Object.values(navEls).forEach(e=>e.classList.remove('active'));
+    navEls[id].classList.add('active');
+    if(id==='chat'){
+      viewChat.style.display='flex';
+      viewPlaceholder.style.display='none';
+    } else {
+      viewChat.style.display='none';
+      viewPlaceholder.style.display='flex';
+      currentPlaceholderApp = id;
+      const info = PLACEHOLDER_INFO[id];
+      document.getElementById('phIcon').textContent = info.icon;
+      document.getElementById('phTitle').textContent = info.title;
+      document.getElementById('phDesc').textContent = info.desc;
+      phPicker.setApp(id);
+    }
+  }
+  document.getElementById('phBtn').onclick = ()=> switchView('chat');
+  document.getElementById('settingsNav').onclick = ()=>{
+    Object.values(navEls).forEach(e=>e.classList.remove('active'));
+    viewChat.style.display='none';
+    viewPlaceholder.style.display='flex';
+    document.getElementById('phIcon').textContent = '⚙';
+    document.getElementById('phTitle').textContent = 'Instellingen';
+    document.getElementById('phDesc').textContent = 'Hier komen straks je voorkeuren: thema, koppelingen en AI-modellen beheren.';
+  };
+
+  const AGENDA = [
+    {time:'09:00', title:'Design review', type:'Meeting', color:'var(--cyan)'},
+    {time:'11:00', title:'Project update', type:'Meeting', color:'var(--green)'},
+    {time:'14:00', title:'Klantgesprek', type:'Call', color:'var(--violet)'},
+    {time:'16:00', title:'Strategiesessie', type:'Meeting', color:'var(--amber)'},
+  ];
+  const agendaList = document.getElementById('agendaList');
+  AGENDA.forEach(a=>{
+    const el = document.createElement('div');
+    el.className='agenda-item';
+    el.style.cursor='pointer';
+    el.innerHTML = `<div class="agenda-time">${a.time}</div><div class="agenda-dot" style="background:${a.color}"></div><div class="agenda-body"><div class="agenda-title">${a.title}</div><div class="agenda-type">${a.type}</div></div>`;
+    el.onclick = ()=> switchView('agenda');
+    agendaList.appendChild(el);
+  });
+  document.getElementById('agendaAllLink').onclick = ()=> switchView('agenda');
+
+  const DOCS = [
+    {name:'Onderzoek duurzame energie.pdf', meta:'Vandaag', ext:'PDF'},
+    {name:'Marketingstrategie Q3.docx', meta:'Gisteren', ext:'DOC'},
+    {name:'Budgetanalyse.xlsx', meta:'12 juni', ext:'XLS'},
+  ];
+  const docList = document.getElementById('docList');
+  DOCS.forEach(d=>{
+    const el = document.createElement('div');
+    el.className='doc-item';
+    el.style.cursor='pointer';
+    el.innerHTML = `<div class="doc-icon">${d.ext}</div><div style="flex:1; min-width:0;"><div class="doc-name">${d.name}</div><div class="doc-meta">${d.meta}</div></div>`;
+    el.onclick = ()=> switchView('documenten');
+    docList.appendChild(el);
+  });
+  document.getElementById('docsAllLink').onclick = ()=> switchView('documenten');
+
+  // ---- Clock ----
+  function pad(n){return n.toString().padStart(2,'0');}
+  const dateStr = document.getElementById('dateStr');
+  const timeStr = document.getElementById('timeStr');
+  const days=['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
+  const months=['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+  function tickClock(){
+    const d = new Date();
+    dateStr.textContent = `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+    timeStr.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+  tickClock(); setInterval(tickClock, 1000);
+
+  // ---- Uptime + fake system stats ----
+  const startTime = Date.now();
+  function tickUptime(){
+    const s = Math.floor((Date.now()-startTime)/1000);
+    const h=pad(Math.floor(s/3600)), m=pad(Math.floor((s%3600)/60)), sec=pad(s%60);
+    document.getElementById('uptimeVal').textContent = `${h}:${m}:${sec}`;
+    document.getElementById('cpuVal').textContent = (12+Math.round(Math.sin(s/6)*6+6))+'%';
+  }
+  setInterval(tickUptime,1000); tickUptime();
+
+  // ---- Models (per app instelbaar) ----
+  const MODELS = [
+    {id:'claude', name:'Claude', sub:'Werkt direct — geen key nodig', color:'#3fe0d0', ready:true},
+    {id:'openai', name:'OpenAI GPT', sub:'Eigen API-key nodig · CORS kan blokkeren', color:'#8b7fff', ready:false},
+    {id:'gemini', name:'Google Gemini', sub:'Eigen API-key nodig', color:'#4ade80', ready:false},
+    {id:'grok', name:'Grok (xAI)', sub:'Eigen API-key nodig · CORS kan blokkeren', color:'#fbbf24', ready:false},
+  ];
+  let userKeys = {}; // in-memory only, per sessie
+  // welk model elke app gebruikt — los in te stellen per app
+  const appModel = {};
+  ['chat','email','agenda','taken','projecten','documenten','notities'].forEach(id=> appModel[id] = MODELS[0]);
+
+  // groen = werkt, rood = werkt nog helemaal niet, oranje = laatste poging gaf een fout
+  function statusClass(mo){
+    if(mo.lastError) return 'st-amber';
+    if(mo.ready || userKeys[mo.id]) return 'st-green';
+    return 'st-red';
+  }
+  function statusTitle(mo){
+    if(mo.lastError) return 'Niet actief — ' + mo.lastError;
+    if(mo.ready) return 'Actief — werkt direct';
+    if(userKeys[mo.id]) return 'Actief — API-key ingesteld';
+    return 'Niet actief — geen API-key ingesteld';
+  }
+  function refreshAllMenus(){
+    [chatPicker, composerPicker, phPicker].forEach(p=> p && p.render());
+  }
+
+  // Bouwt een klik-dropdown voor een gegeven app. Geeft render()/getModel()/setApp() terug.
+  function createModelPicker(initialAppId, {btnEl, menuEl, labelEl, swatchEl, onChange}){
+    let appId = initialAppId;
+    function render(){
+      const m = appModel[appId];
+      labelEl.textContent = m.name;
+      swatchEl.style.background = m.color;
+      if(btnEl.hasAttribute('title')) btnEl.title = 'Model: ' + m.name + ' — klik om te wisselen';
+      menuEl.innerHTML='';
+      MODELS.forEach(mo=>{
+        const el = document.createElement('div');
+        el.className = 'model-opt' + (mo.id===m.id?' selected':'');
+        el.style.position='relative';
+        el.innerHTML = `<span class="swatch" style="background:${mo.color}"></span><div style="flex:1; min-width:0;"><div class="m-name">${mo.name}</div><div class="m-sub">${mo.sub}</div></div><span class="status-dot ${statusClass(mo)}" title="${statusTitle(mo)}"></span><span class="edit-btn" title="Naam/omschrijving aanpassen" style="opacity:.5; padding:4px; font-size:11px; cursor:pointer;">✎</span>`;
+        el.querySelector('.edit-btn').onclick = (e)=>{
+          e.stopPropagation();
+          if(menuEl.querySelector('#editModelForm')) { menuEl.querySelector('#editModelForm').remove(); }
+          const form = document.createElement('div');
+          form.id = 'editModelForm';
+          form.style.cssText = 'display:flex; flex-direction:column; gap:6px; padding:8px 4px;';
+          form.innerHTML = `
+            <input type="text" value="${mo.name}" placeholder="Naam" style="background:var(--panel); border:1px solid var(--line-strong); border-radius:6px; color:var(--text); font-size:12px; padding:6px 8px;"/>
+            <input type="text" value="${mo.sub}" placeholder="Korte omschrijving" style="background:var(--panel); border:1px solid var(--line-strong); border-radius:6px; color:var(--text); font-size:11px; padding:6px 8px;"/>
+            <button style="background:var(--cyan); color:#04211d; border:none; border-radius:6px; padding:6px 10px; font-size:11.5px; font-weight:600; cursor:pointer;">Opslaan</button>`;
+          const [nameInput, subInput] = form.querySelectorAll('input');
+          const saveBtn = form.querySelector('button');
+          [nameInput, subInput].forEach(inp=> inp.onclick = ev=>ev.stopPropagation());
+          function save(){
+            const n = nameInput.value.trim(); const s = subInput.value.trim();
+            if(n) mo.name = n;
+            if(s) mo.sub = s;
+            render(); if(onChange) onChange(mo);
+          }
+          saveBtn.onclick = (ev)=>{ ev.stopPropagation(); save(); };
+          [nameInput, subInput].forEach(inp=> inp.addEventListener('keydown', ev=>{ if(ev.key==='Enter'){ ev.stopPropagation(); save(); } }));
+          el.after(form);
+          nameInput.focus();
+        };
+        el.onclick = ()=>{ appModel[appId]=mo; menuEl.classList.remove('open'); render(); if(onChange) onChange(mo); };
+        menuEl.appendChild(el);
+      });
+      const addEl = document.createElement('div');
+      addEl.className = 'model-opt';
+      addEl.style.borderTop = '1px solid var(--line)';
+      addEl.style.marginTop = '4px';
+      addEl.style.paddingTop = '10px';
+      addEl.innerHTML = `<span class="swatch" style="background:none;border:1px dashed var(--muted-2);"></span><div class="m-name" style="color:var(--cyan)">+ AI toevoegen</div>`;
+      addEl.onclick = (e)=>{
+        e.stopPropagation();
+        if(menuEl.querySelector('#addModelForm')) return;
+        const form = document.createElement('div');
+        form.id = 'addModelForm';
+        form.style.cssText = 'display:flex; gap:6px; padding:8px 4px 2px;';
+        form.innerHTML = `<input type="text" placeholder="Naam van de AI..." style="flex:1; background:var(--panel); border:1px solid var(--line-strong); border-radius:6px; color:var(--text); font-size:12px; padding:6px 8px;"/><button style="background:var(--cyan); color:#04211d; border:none; border-radius:6px; padding:6px 10px; font-size:11.5px; font-weight:600; cursor:pointer;">Toevoegen</button>`;
+        const input = form.querySelector('input');
+        const btn = form.querySelector('button');
+        function confirmAdd(){
+          const naam = input.value.trim();
+          if(!naam) { input.focus(); return; }
+          const nieuw = {id:'custom-'+Date.now(), name:naam, sub:'Eigen API-key nodig', color:'#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0'), ready:false};
+          MODELS.push(nieuw);
+          appModel[appId] = nieuw; render(); if(onChange) onChange(nieuw);
+        }
+        btn.onclick = (ev)=>{ ev.stopPropagation(); confirmAdd(); };
+        input.onclick = (ev)=> ev.stopPropagation();
+        input.addEventListener('keydown', ev=>{ if(ev.key==='Enter'){ ev.stopPropagation(); confirmAdd(); } });
+        addEl.after(form);
+        input.focus();
+      };
+      menuEl.appendChild(addEl);
+    }
+    btnEl.onclick = (e)=>{ e.stopPropagation(); document.querySelectorAll('.model-menu.open').forEach(x=>x.classList.remove('open')); menuEl.classList.toggle('open'); };
+    render();
+    return { render, setApp:(newId)=>{ appId=newId; render(); if(onChange) onChange(appModel[appId]); } };
+  }
+  document.addEventListener('click', e=>{
+    if(!e.target.closest('.model-select') && !e.target.closest('.model-menu') && !e.target.closest('.model-switch-btn')){
+      document.querySelectorAll('.model-menu.open').forEach(x=>x.classList.remove('open'));
+    }
+  });
+
+  const keyBannerSlot = document.getElementById('keyBannerSlot');
+  function renderKeyBanner(){
+    const m = appModel.chat;
+    keyBannerSlot.innerHTML='';
+    document.getElementById('activeModelVal').textContent = m.name;
+    let subText;
+    if(m.lastError){ subText = 'niet actief — ' + m.lastError; }
+    else if(m.ready || userKeys[m.id]){ subText = 'actief'; }
+    else { subText = 'niet actief — geen API-key ingesteld'; }
+    document.getElementById('activeModelSub').textContent = subText;
+    if(m.ready) return;
+    const has = !!userKeys[m.id];
+    const el = document.createElement('div');
+    el.className='key-banner';
+    el.innerHTML = `<span>${has ? '✓ '+m.name+' key actief (alleen deze sessie)' : m.name+' vereist je eigen API-key.'}</span>
+      <span style="display:flex; gap:6px;">
+        <input type="password" id="keyInput" placeholder="sk-..." value="${userKeys[m.id]||''}"/>
+        <button id="keySaveBtn">Opslaan</button>
+      </span>`;
+    keyBannerSlot.appendChild(el);
+    document.getElementById('keySaveBtn').onclick = ()=>{
+      const v = document.getElementById('keyInput').value.trim();
+      if(v){ userKeys[m.id]=v; m.lastError=null; renderKeyBanner(); refreshAllMenus(); }
+    };
+  }
+
+  const chatPicker = createModelPicker('chat', {
+    btnEl: document.getElementById('modelSelectBtn'),
+    menuEl: document.getElementById('modelMenu'),
+    labelEl: document.getElementById('modelLabel'),
+    swatchEl: document.getElementById('modelSwatch'),
+    onChange: ()=>{ renderKeyBanner(); refreshAllMenus(); }
+  });
+  renderKeyBanner();
+
+  const composerPicker = createModelPicker('chat', {
+    btnEl: document.getElementById('composerModelBtn'),
+    menuEl: document.getElementById('composerModelMenu'),
+    labelEl: {set textContent(v){}}, // geen labeltekst nodig bij dit knopje
+    swatchEl: document.getElementById('composerModelSwatch'),
+    onChange: ()=>{ renderKeyBanner(); refreshAllMenus(); }
+  });
+
+  const phPicker = createModelPicker('email', {
+    btnEl: document.getElementById('phModelBtn'),
+    menuEl: document.getElementById('phModelMenu'),
+    labelEl: document.getElementById('phModelLabel'),
+    swatchEl: document.getElementById('phModelSwatch'),
+    onChange: (m)=> updatePhModelNote(m)
+  });
+  function updatePhModelNote(m){
+    document.getElementById('phModelNote').textContent = `Dit onderdeel gebruikt ${m.name} zodra het gekoppeld is.`;
+  }
+
+  // ---- Chat ----
+  const msgsEl = document.getElementById('msgs');
+  const inputEl = document.getElementById('input');
+  const sendBtn = document.getElementById('sendBtn');
+  let history = []; // {role, content}
+  let msgCount = 0;
+
+  function addBubble(role, text, opts){
+    opts = opts||{};
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + (role==='user'?'user':'ai');
+    const time = new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+    row.innerHTML = `
+      <div class="msg-ava ${role==='user'?'user':'ai'}">${role==='user'?'C':'✦'}</div>
+      <div>
+        <div class="bubble" id="${opts.id||''}">${opts.typing ? '<div class="typing"><span></span><span></span><span></span></div>' : escapeHtml(text)}</div>
+        ${opts.typing ? '' : `<div class="msg-time" style="${role==='user'?'text-align:right':''}">${time}</div>`}
+      </div>`;
+    msgsEl.appendChild(row);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    return row;
+  }
+  function escapeHtml(s){
+    const d = document.createElement('div'); d.textContent = s; return d.innerHTML.replace(/\n/g,'<br>');
+  }
+
+  // Onthult de tekst geleidelijk in de bubbel (typ-effect), en scrollt
+  // uitsluitend binnen het chatvenster mee — nooit de hele pagina.
+  function streamBubble(fullText){
+    return new Promise(resolve=>{
+      const row = document.createElement('div');
+      row.className = 'msg-row ai';
+      const time = new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+      row.innerHTML = `
+        <div class="msg-ava ai">✦</div>
+        <div>
+          <div class="bubble" id="stream-target"></div>
+          <div class="msg-time" style="visibility:hidden">${time}</div>
+        </div>`;
+      msgsEl.appendChild(row);
+      const target = row.querySelector('#stream-target');
+      const timeEl = row.querySelector('.msg-time');
+
+      let i = 0;
+      const chunkSize = Math.max(1, Math.round(fullText.length / 140)); // vlotte snelheid ongeacht lengte
+      function step(){
+        i = Math.min(fullText.length, i + chunkSize);
+        target.innerHTML = escapeHtml(fullText.slice(0,i)) + (i<fullText.length ? '<span class="caret"></span>' : '');
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+        if(i < fullText.length){
+          requestAnimationFrame(()=> setTimeout(step, 12));
+        } else {
+          timeEl.style.visibility = 'visible';
+          resolve();
+        }
+      }
+      step();
+    });
+  }
+
+  addBubble('ai', 'Hoi Commander. Ik ben Nexus — je persoonlijke AI-hub. Stel gerust een vraag, of wissel hierboven of naast de verstuurknop van AI-model.');
+
+  async function sendMessage(){
+    const text = inputEl.value.trim();
+    if(!text) return;
+    inputEl.value='';
+    inputEl.style.height='auto';
+    addBubble('user', text);
+    history.push({role:'user', content:text});
+    msgCount++; document.getElementById('msgCountVal').textContent = msgCount;
+    sendBtn.disabled = true;
+
+    const typingRow = addBubble('ai', '', {typing:true, id:'typingBubble'});
+
+    try{
+      const currentModel = appModel.chat;
+      let replyText;
+      if(currentModel.id === 'claude'){
+        replyText = await callClaude(history);
+      } else if(!userKeys[currentModel.id]){
+        replyText = `Er is nog geen API-key ingesteld voor ${currentModel.name}. Voer er een in bij de melding boven het invoerveld.`;
+      } else {
+        replyText = await callOtherProvider(currentModel.id, history, userKeys[currentModel.id]);
+      }
+      typingRow.remove();
+      await streamBubble(replyText);
+      history.push({role:'assistant', content:replyText});
+      currentModel.lastError = null;
+      refreshAllMenus(); renderKeyBanner();
+    } catch(err){
+      typingRow.remove();
+      const errMsg = (err && err.message) ? err.message : 'onbekende fout';
+      const corsHint = appModel.chat.id!=='claude' ? ' (mogelijk CORS)' : '';
+      addBubble('ai', `Er ging iets mis: ${errMsg}${corsHint ? '\n\n(Dit kan komen doordat deze provider geen directe browseraanroepen toestaat — CORS.)' : ''}`);
+      appModel.chat.lastError = errMsg + corsHint;
+      refreshAllMenus(); renderKeyBanner();
+    }
+    sendBtn.disabled = false;
+  }
+
+  async function callClaude(hist){
+    const response = await fetch("/.netlify/functions/chat", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        messages: hist.map(m=>({role:m.role, content:m.content}))
+      })
+    });
+    const data = await response.json();
+    if(data.error) throw new Error(data.error.message || 'API-fout');
+    const textBlock = (data.content||[]).find(c=>c.type==='text');
+    return textBlock ? textBlock.text : '(geen tekstantwoord ontvangen)';
+  }
+
+  async function callOtherProvider(id, hist, key){
+    if(id==='gemini'){
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({contents: hist.map(m=>({role: m.role==='assistant'?'model':'user', parts:[{text:m.content}]}))})
+      });
+      const data = await res.json();
+      if(data.error) throw new Error(data.error.message);
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || '(geen antwoord)';
+    }
+    if(id==='openai'){
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method:'POST', headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
+        body: JSON.stringify({model:'gpt-4o-mini', messages: hist})
+      });
+      const data = await res.json();
+      if(data.error) throw new Error(data.error.message);
+      return data.choices?.[0]?.message?.content || '(geen antwoord)';
+    }
+    throw new Error('Deze provider is nog niet gekoppeld in deze interface.');
+  }
+
+  sendBtn.onclick = sendMessage;
+  inputEl.addEventListener('keydown', e=>{
+    if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+  });
+  inputEl.addEventListener('input', ()=>{
+    inputEl.style.height='auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight,120)+'px';
+  });
+})();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+}
+</script>
+</body>
+</html>
