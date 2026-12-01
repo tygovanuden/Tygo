@@ -391,9 +391,9 @@
 (function(){
   const NAV = [
     {id:'chat', icon:'💬', label:'Chat', active:true},
-    {id:'email', icon:'✉', label:'E-mail', badge:'24'},
+    {id:'email', icon:'✉', label:'E-mail'},
     {id:'agenda', icon:'📅', label:'Agenda'},
-    {id:'taken', icon:'✓', label:'Taken', badge:'6'},
+    {id:'taken', icon:'✓', label:'Taken'},
     {id:'projecten', icon:'📁', label:'Projecten'},
     {id:'documenten', icon:'📄', label:'Documenten'},
     {id:'notities', icon:'📝', label:'Notities'},
@@ -505,10 +505,10 @@
 
   // ---- Models (per app instelbaar) ----
   const MODELS = [
-    {id:'claude', name:'Claude', sub:'Werkt direct — geen key nodig', color:'#3fe0d0', ready:true},
-    {id:'openai', name:'OpenAI GPT', sub:'Eigen API-key nodig · CORS kan blokkeren', color:'#8b7fff', ready:false},
-    {id:'gemini', name:'Google Gemini', sub:'Eigen API-key nodig', color:'#4ade80', ready:false},
-    {id:'grok', name:'Grok (xAI)', sub:'Eigen API-key nodig · CORS kan blokkeren', color:'#fbbf24', ready:false},
+    {id:'claude', name:'Claude', sub:'Werkt direct — geen key nodig', color:'#3fe0d0', ready:true, supported:true},
+    {id:'openai', name:'OpenAI GPT', sub:'Eigen API-key nodig · CORS kan blokkeren', color:'#8b7fff', ready:false, supported:true},
+    {id:'gemini', name:'Google Gemini', sub:'Eigen API-key nodig', color:'#4ade80', ready:false, supported:true},
+    {id:'grok', name:'Grok (xAI)', sub:'Nog niet gekoppeld', color:'#fbbf24', ready:false, supported:false},
   ];
   let userKeys = {}; // in-memory only, per sessie
   // welk model elke app gebruikt — los in te stellen per app
@@ -517,11 +517,13 @@
 
   // groen = werkt, rood = werkt nog helemaal niet, oranje = laatste poging gaf een fout
   function statusClass(mo){
+    if(!mo.supported) return 'st-red';
     if(mo.lastError) return 'st-amber';
     if(mo.ready || userKeys[mo.id]) return 'st-green';
     return 'st-red';
   }
   function statusTitle(mo){
+    if(!mo.supported) return 'Nog niet gekoppeld in Nexus';
     if(mo.lastError) return 'Niet actief — ' + mo.lastError;
     if(mo.ready) return 'Actief — werkt direct';
     if(userKeys[mo.id]) return 'Actief — API-key ingesteld';
@@ -544,7 +546,7 @@
         const el = document.createElement('div');
         el.className = 'model-opt' + (mo.id===m.id?' selected':'');
         el.style.position='relative';
-        el.innerHTML = `<span class="swatch" style="background:${mo.color}"></span><div style="flex:1; min-width:0;"><div class="m-name">${mo.name}</div><div class="m-sub">${mo.sub}</div></div><span class="status-dot ${statusClass(mo)}" title="${statusTitle(mo)}"></span><span class="edit-btn" title="Naam/omschrijving aanpassen" style="opacity:.5; padding:4px; font-size:11px; cursor:pointer;">✎</span>`;
+        el.innerHTML = `<span class="swatch" style="background:${mo.color}"></span><div style="flex:1; min-width:0;"><div class="m-name">${escapeAttr(mo.name)}</div><div class="m-sub">${escapeAttr(mo.sub)}</div></div><span class="status-dot ${statusClass(mo)}" title="${escapeAttr(statusTitle(mo))}"></span><span class="edit-btn" title="Naam/omschrijving aanpassen" style="opacity:.5; padding:4px; font-size:11px; cursor:pointer;">✎</span>`;
         el.querySelector('.edit-btn').onclick = (e)=>{
           e.stopPropagation();
           if(menuEl.querySelector('#editModelForm')) { menuEl.querySelector('#editModelForm').remove(); }
@@ -552,8 +554,8 @@
           form.id = 'editModelForm';
           form.style.cssText = 'display:flex; flex-direction:column; gap:6px; padding:8px 4px;';
           form.innerHTML = `
-            <input type="text" value="${mo.name}" placeholder="Naam" style="background:var(--panel); border:1px solid var(--line-strong); border-radius:6px; color:var(--text); font-size:12px; padding:6px 8px;"/>
-            <input type="text" value="${mo.sub}" placeholder="Korte omschrijving" style="background:var(--panel); border:1px solid var(--line-strong); border-radius:6px; color:var(--text); font-size:11px; padding:6px 8px;"/>
+            <input type="text" value="${escapeAttr(mo.name)}" placeholder="Naam" style="background:var(--panel); border:1px solid var(--line-strong); border-radius:6px; color:var(--text); font-size:12px; padding:6px 8px;"/>
+            <input type="text" value="${escapeAttr(mo.sub)}" placeholder="Korte omschrijving" style="background:var(--panel); border:1px solid var(--line-strong); border-radius:6px; color:var(--text); font-size:11px; padding:6px 8px;"/>
             <button style="background:var(--cyan); color:#04211d; border:none; border-radius:6px; padding:6px 10px; font-size:11.5px; font-weight:600; cursor:pointer;">Opslaan</button>`;
           const [nameInput, subInput] = form.querySelectorAll('input');
           const saveBtn = form.querySelector('button');
@@ -590,7 +592,7 @@
         function confirmAdd(){
           const naam = input.value.trim();
           if(!naam) { input.focus(); return; }
-          const nieuw = {id:'custom-'+Date.now(), name:naam, sub:'Eigen API-key nodig', color:'#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0'), ready:false};
+          const nieuw = {id:'custom-'+Date.now(), name:naam, sub:'Nog niet gekoppeld', supported:false, color:'#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0'), ready:false};
           MODELS.push(nieuw);
           appModel[appId] = nieuw; render(); if(onChange) onChange(nieuw);
         }
@@ -618,17 +620,25 @@
     keyBannerSlot.innerHTML='';
     document.getElementById('activeModelVal').textContent = m.name;
     let subText;
-    if(m.lastError){ subText = 'niet actief — ' + m.lastError; }
+    if(!m.supported){ subText = 'nog niet gekoppeld'; }
+    else if(m.lastError){ subText = 'niet actief — ' + m.lastError; }
     else if(m.ready || userKeys[m.id]){ subText = 'actief'; }
     else { subText = 'niet actief — geen API-key ingesteld'; }
     document.getElementById('activeModelSub').textContent = subText;
     if(m.ready) return;
+    if(!m.supported){
+      const info = document.createElement('div');
+      info.className='key-banner';
+      info.textContent = m.name + ' is nog niet gekoppeld in Nexus. Kies Claude, OpenAI of Gemini.';
+      keyBannerSlot.appendChild(info);
+      return;
+    }
     const has = !!userKeys[m.id];
     const el = document.createElement('div');
     el.className='key-banner';
-    el.innerHTML = `<span>${has ? '✓ '+m.name+' key actief (alleen deze sessie)' : m.name+' vereist je eigen API-key.'}</span>
+    el.innerHTML = `<span>${escapeAttr(has ? '✓ '+m.name+' key actief (alleen deze sessie)' : m.name+' vereist je eigen API-key.')}</span>
       <span style="display:flex; gap:6px;">
-        <input type="password" id="keyInput" placeholder="sk-..." value="${userKeys[m.id]||''}"/>
+        <input type="password" id="keyInput" placeholder="sk-..." value="${escapeAttr(userKeys[m.id]||'')}"/>
         <button id="keySaveBtn">Opslaan</button>
       </span>`;
     keyBannerSlot.appendChild(el);
@@ -671,6 +681,7 @@
   const inputEl = document.getElementById('input');
   const sendBtn = document.getElementById('sendBtn');
   let history = []; // {role, content}
+  const MAX_HISTORY = 20; // alleen de laatste berichten gaan mee: scheelt kosten
   let msgCount = 0;
 
   function addBubble(role, text, opts){
@@ -687,6 +698,9 @@
     msgsEl.appendChild(row);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     return row;
+  }
+  function escapeAttr(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
   function escapeHtml(s){
     const d = document.createElement('div'); d.textContent = s; return d.innerHTML.replace(/\n/g,'<br>');
@@ -743,12 +757,15 @@
     try{
       const currentModel = appModel.chat;
       let replyText;
+      const recent = history.slice(-MAX_HISTORY);
       if(currentModel.id === 'claude'){
-        replyText = await callClaude(history);
+        replyText = await callClaude(recent);
+      } else if(!currentModel.supported){
+        replyText = `${currentModel.name} is nog niet gekoppeld in Nexus. Kies Claude, OpenAI of Gemini.`;
       } else if(!userKeys[currentModel.id]){
         replyText = `Er is nog geen API-key ingesteld voor ${currentModel.name}. Voer er een in bij de melding boven het invoerveld.`;
       } else {
-        replyText = await callOtherProvider(currentModel.id, history, userKeys[currentModel.id]);
+        replyText = await callOtherProvider(currentModel.id, recent, userKeys[currentModel.id]);
       }
       typingRow.remove();
       await streamBubble(replyText);
@@ -757,6 +774,7 @@
       refreshAllMenus(); renderKeyBanner();
     } catch(err){
       typingRow.remove();
+      history.pop(); // mislukte vraag niet meesturen bij het volgende bericht
       const errMsg = (err && err.message) ? err.message : 'onbekende fout';
       const corsHint = appModel.chat.id!=='claude' ? ' (mogelijk CORS)' : '';
       addBubble('ai', `Er ging iets mis: ${errMsg}${corsHint ? '\n\n(Dit kan komen doordat deze provider geen directe browseraanroepen toestaat — CORS.)' : ''}`);
@@ -766,24 +784,47 @@
     sendBtn.disabled = false;
   }
 
+  // Toegangscode voor de chatfunctie. Wordt één keer gevraagd en op dit apparaat bewaard.
+  function getToken(){
+    let t = null;
+    try { t = localStorage.getItem('nexusToken'); } catch(e){}
+    if(!t){
+      t = (prompt('Voer je Nexus-toegangscode in:') || '').trim();
+      if(t){ try { localStorage.setItem('nexusToken', t); } catch(e){} }
+    }
+    return t;
+  }
+  function clearToken(){ try { localStorage.removeItem('nexusToken'); } catch(e){} }
+
   async function callClaude(hist){
+    const token = getToken();
+    if(!token) throw new Error('Geen toegangscode ingevuld.');
     const response = await fetch("/.netlify/functions/chat", {
       method: "POST",
-      headers: {"Content-Type":"application/json"},
+      headers: {"Content-Type":"application/json", "x-nexus-token": token},
       body: JSON.stringify({
         messages: hist.map(m=>({role:m.role, content:m.content}))
       })
     });
-    const data = await response.json();
+    if(response.status === 401){
+      clearToken();
+      throw new Error('Onjuiste toegangscode. Stuur je bericht opnieuw om de code nog eens in te voeren.');
+    }
+    let data;
+    try { data = await response.json(); }
+    catch(e){ throw new Error(`Server gaf geen geldig antwoord (status ${response.status}).`); }
     if(data.error) throw new Error(data.error.message || 'API-fout');
+    if(!response.ok) throw new Error(`Serverfout (status ${response.status}).`);
     const textBlock = (data.content||[]).find(c=>c.type==='text');
-    return textBlock ? textBlock.text : '(geen tekstantwoord ontvangen)';
+    let text = textBlock ? textBlock.text : '(geen tekstantwoord ontvangen)';
+    if(data.stop_reason === 'max_tokens') text += '\n\n(Antwoord afgekapt omdat het te lang werd. Vraag om het vervolg.)';
+    return text;
   }
 
   async function callOtherProvider(id, hist, key){
     if(id==='gemini'){
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`, {
-        method:'POST', headers:{'Content-Type':'application/json'},
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', {
+        method:'POST', headers:{'Content-Type':'application/json', 'x-goog-api-key': key},
         body: JSON.stringify({contents: hist.map(m=>({role: m.role==='assistant'?'model':'user', parts:[{text:m.content}]}))})
       });
       const data = await res.json();
